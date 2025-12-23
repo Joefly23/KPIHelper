@@ -1,0 +1,169 @@
+import { useState } from "react";
+import { ProgressBar } from "@/components/ProgressBar";
+import { Step1Analysis } from "@/components/steps/Step1Analysis";
+import { Step2Objectives } from "@/components/steps/Step2Objectives";
+import { Step3AxesGrouping } from "@/components/steps/Step3AxesGrouping";
+import { Step4SIPOC } from "@/components/steps/Step4SIPOC";
+import { Step4Dashboard } from "@/components/steps/Step4Dashboard";
+import { BarChart3 } from "lucide-react";
+
+interface Objective {
+  id: string;
+  strategy: string;
+  objective: string;
+  initiative: string;
+  axis: string;
+  department: string;
+  weight: number;
+}
+
+interface SIPOCData {
+  objectiveId: string;
+  suppliers: string[];
+  inputs: string[];
+  process: string[];
+  outputs: string[];
+  customers: string[];
+}
+
+interface KPI {
+  id: string;
+  objectiveId: string;
+  axis: string;
+  domain: string;
+  kpiName: string;
+  targetMin: number;
+  targetMax: number;
+  current: number;
+  unit: string;
+  benchmark: string;
+  frequency: string;
+  bonusTrigger: string;
+  rewardType: string;
+  status: "success" | "warning" | "danger";
+  achievement: number;
+  weightedScore: number;
+}
+
+const Index = () => {
+  const [currentStep, setCurrentStep] = useState(1);
+  const [strategies, setStrategies] = useState<string[]>([]);
+  const [departments, setDepartments] = useState<string[]>([]);
+  const [objectives, setObjectives] = useState<Objective[]>([]);
+  const [sipocData, setSipocData] = useState<SIPOCData[]>([]);
+  const [kpis, setKpis] = useState<KPI[]>([]);
+
+  const handleStep1Complete = (generatedStrategies: string[], selectedDepartments: string[]) => {
+    setStrategies(generatedStrategies);
+    setDepartments(selectedDepartments);
+    setCurrentStep(2);
+  };
+
+  const handleStep2Complete = (generatedObjectives: Objective[]) => {
+    setObjectives(generatedObjectives);
+    setCurrentStep(3);
+  };
+
+  const handleStep3AxesComplete = (sortedObjectives: Objective[]) => {
+    setObjectives(sortedObjectives);
+    setCurrentStep(4);
+  };
+
+  const handleStep4SIPOCComplete = (sipoc: SIPOCData[]) => {
+    setSipocData(sipoc);
+    
+    // Generate KPIs based on SIPOC analysis
+    const generatedKpis: KPI[] = objectives.flatMap((obj) => {
+      const kpiCount = obj.weight >= 15 ? 2 : 1;
+      return Array.from({ length: kpiCount }, (_, i) => ({
+        id: `${obj.id}-kpi-${i}`,
+        objectiveId: obj.id,
+        axis: obj.axis,
+        domain: obj.department,
+        kpiName: `${obj.objective} - KPI ${i + 1}`,
+        targetMin: 80,
+        targetMax: 100,
+        current: Math.floor(Math.random() * 40) + 60,
+        unit: "%",
+        benchmark: "Industrie",
+        frequency: "Mensuel",
+        bonusTrigger: "≥ Max",
+        rewardType: "Variable",
+        status: "warning" as const,
+        achievement: 0,
+        weightedScore: 0,
+      }));
+    });
+
+    // Calculate status and achievement
+    generatedKpis.forEach((kpi) => {
+      kpi.achievement = ((kpi.current - kpi.targetMin) / (kpi.targetMax - kpi.targetMin)) * 100;
+      if (kpi.current >= kpi.targetMax) kpi.status = "success";
+      else if (kpi.current >= kpi.targetMin) kpi.status = "warning";
+      else kpi.status = "danger";
+      kpi.weightedScore = kpi.achievement;
+    });
+
+    setKpis(generatedKpis);
+    setCurrentStep(5);
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="border-b border-border bg-card shadow-sm">
+        <div className="container mx-auto px-4 py-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg gradient-accent flex items-center justify-center shadow-glow">
+              <BarChart3 className="w-6 h-6 text-primary-foreground" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold">Balanced Scorecard Manager</h1>
+              <p className="text-sm text-muted-foreground">
+                Stratégie · Objectifs · KPIs · Performance
+              </p>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="container mx-auto px-4 py-8">
+        <ProgressBar currentStep={currentStep} totalSteps={5} />
+
+        <div className="mt-8">
+          {currentStep === 1 && <Step1Analysis onNext={handleStep1Complete} />}
+          {currentStep === 2 && (
+            <Step2Objectives
+              strategies={strategies}
+              departments={departments}
+              onNext={handleStep2Complete}
+              onBack={() => setCurrentStep(1)}
+            />
+          )}
+          {currentStep === 3 && objectives.length > 0 && (
+            <Step3AxesGrouping
+              objectives={objectives}
+              onNext={handleStep3AxesComplete}
+              onBack={() => setCurrentStep(2)}
+            />
+          )}
+          {currentStep === 4 && objectives.length > 0 && (
+            <Step4SIPOC
+              objectives={objectives}
+              onNext={handleStep4SIPOCComplete}
+              onBack={() => setCurrentStep(3)}
+            />
+          )}
+          {currentStep === 5 && <Step4Dashboard kpis={kpis} onBack={() => setCurrentStep(4)} />}
+        </div>
+      </main>
+
+      <footer className="mt-16 border-t border-border bg-card">
+        <div className="container mx-auto px-4 py-6 text-center text-sm text-muted-foreground">
+          <p>© 2025 Balanced Scorecard Manager · Kaplan & Norton Framework</p>
+        </div>
+      </footer>
+    </div>
+  );
+};
+
+export default Index;
